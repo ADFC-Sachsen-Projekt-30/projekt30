@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
-import { runMainStreetQuery } from "./queries";
+import { runAdminUnitQuery, runMainStreetQuery } from "./queries";
 import { schoolsIndex, type SchoolPoint } from "./school-index";
 import type {
   LatLng,
@@ -30,6 +30,11 @@ interface Store {
 
   // main streets near query coordinate
   mainStreetsAtCoord: NamedObjectWithPosition[] | null;
+  streetQueryStatus: "idle" | "loading" | "success" | "error";
+  selectedStreet: string;
+  setSelectedStreet: (street: string) => void;
+  petitionReason: "school" | "school_way" | null;
+  setPetitionReason: (reason: "school" | "school_way" | null) => void;
 
   // overpass api query result for schools near query coordinate
   queryResult: QueryResult | null;
@@ -57,13 +62,34 @@ export const useStore = create<Store>()(
   subscribeWithSelector((set, get) => ({
     queryCoord: null,
     setQueryCoord: (queryCoord) => {
-      set((state) => ({ ...state, queryCoord }));
+      set((state) => ({
+        ...state,
+        queryCoord,
+        selectedStreet: "",
+        petitionReason: null,
+        selectedSchool: null,
+        adminUnit: null,
+        mainStreetsAtCoord: null,
+      }));
     },
     petitionChecklist: { hasExitToStreet: false, isTempo50: false },
     setPetitionChecklist: (petitionChecklist) => {
       set((state) => ({ ...state, petitionChecklist }));
     },
     mainStreetsAtCoord: null,
+    streetQueryStatus: "idle",
+    selectedStreet: "",
+    setSelectedStreet: (selectedStreet) => {
+      set((state) => ({ ...state, selectedStreet }));
+    },
+    petitionReason: null,
+    setPetitionReason: (petitionReason) => {
+      set((state) => ({
+        ...state,
+        petitionReason,
+        selectedSchool: null,
+      }));
+    },
     queryResult: null,
     selectedSchool: null,
     setSelectedSchool: (selectedSchool) => {
@@ -84,17 +110,99 @@ export const useStore = create<Store>()(
         set((state) => ({
           ...state,
           mainStreetsAtCoord: null,
+          streetQueryStatus: "idle",
+          adminUnit: null,
         }));
 
         return;
       }
 
-      const mainStreetsAtCoord = await runMainStreetQuery(queryCoord);
-
       set((state) => ({
         ...state,
-        mainStreetsAtCoord,
+        streetQueryStatus: "loading",
       }));
+
+      try {
+        const [streetsResult, adminResult] = await Promise.allSettled([
+          runMainStreetQuery(queryCoord),
+          runAdminUnitQuery(queryCoord),
+        ]);
+
+        if (
+          get().queryCoord?.lat !== queryCoord.lat ||
+          get().queryCoord?.lng !== queryCoord.lng
+        ) {
+          return;
+        }
+
+        const mainStreetsAtCoord =
+          streetsResult.status === "fulfilled" ? streetsResult.value : null;
+        const adminUnitResult =
+          adminResult.status === "fulfilled" ? adminResult.value : null;
+        let adminUnit: AdminUnit | null = null;
+
+        if (adminUnitResult) {
+          const municipalityKey =
+            adminUnitResult.amtlicher_schluessel &&
+            adminUnitResult.amtlicher_schluessel !== "undefined"
+              ? adminUnitResult.amtlicher_schluessel
+              : null;
+
+          const normalize = (value: string) =>
+            value
+              .toLowerCase()
+              .replace(/^stadt\s+/, "")
+              .replace(/^gemeinde\s+/, "")
+              .replace(/[^a-z0-9äöüß]/gi, "");
+
+          const adminUnitData =
+            (municipalityKey
+              ? adminUnits.find(
+                  (unit) =>
+                    unit.SCHLNR === municipalityKey ||
+                    unit.SCHLNR.endsWith(municipalityKey),
+                )
+              : undefined) ??
+            adminUnits.find((unit) => {
+              const resultName =
+                adminUnitResult.official_name || adminUnitResult.name;
+              const normalizedResult = normalize(resultName);
+
+              return (
+                normalize(unit.GEMEINDE) === normalizedResult ||
+                normalize(unit.ORT) === normalizedResult
+              );
+            });
+
+          if (adminUnitData) {
+            adminUnit = {
+              id: adminUnitData.ID,
+              email: adminUnitData.E_MAIL,
+              name: adminUnitData.GEMEINDE,
+            };
+          }
+        }
+
+        set((state) => ({
+          ...state,
+          mainStreetsAtCoord,
+          selectedStreet:
+            mainStreetsAtCoord?.length === 1
+              ? mainStreetsAtCoord[0].name
+              : state.selectedStreet,
+          streetQueryStatus:
+            streetsResult.status === "fulfilled" ? "success" : "error",
+          adminUnit,
+        }));
+      } catch (error) {
+        console.error("Straßen- oder Gemeindesuche fehlgeschlagen", error);
+        set((state) => ({
+          ...state,
+          mainStreetsAtCoord: null,
+          streetQueryStatus: "error",
+          adminUnit: null,
+        }));
+      }
     },
 
     adminUnit: null,
@@ -112,50 +220,12 @@ useStore.subscribe(
   },
 );
 
-// set admin unit based on the selected school
-useStore.subscribe(
-  (state) => state.selectedSchool,
-  (school) => {
-    console.log("SELECTED SCHOOL");
-
-    const { setAdminUnit } = useStore.getState();
-
-    if (!school) {
-      setAdminUnit(null);
-
-      return;
-    }
-
-    const adminUnit = adminUnits.find(
-      (unit) =>
-        unit.SCHLNR === school.building.community_key ||
-        unit.SCHLNR === school.building.community_part_key,
-    );
-
-    if (!adminUnit) {
-      setAdminUnit(null);
-
-      return;
-    }
-
-    setAdminUnit({
-      id: adminUnit.ID,
-      email: adminUnit.E_MAIL,
-      name: adminUnit.GEMEINDE,
-    });
-  },
-);
-
 // initialize petition checklist
 useStore.subscribe(
   (state) => state.selectedSchool,
-  (school) => {
-    const { setQueryCoord, setPetitionChecklist } = useStore.getState();
+  () => {
+    const { setPetitionChecklist } = useStore.getState();
 
     setPetitionChecklist({ hasExitToStreet: false, isTempo50: false });
-
-    if (school) {
-      setQueryCoord({ lat: school.lat, lng: school.lng });
-    }
   },
 );
