@@ -16,9 +16,9 @@ export function Map() {
     queryViewportSchools,
     petitionReason,
     petitionChecklist,
+    queryCoord,
   } = useStore();
   const [map, setMap] = useState<L.Map | null>(null);
-  const [userLocation, setUserLocation] = useState<L.LatLng | null>(null);
   const [isLocating, setIsLocating] = useState(false);
 
   // Setup leaflet 2.0 (class based api) manually.
@@ -125,29 +125,26 @@ export function Map() {
     petitionChecklist.isTempo50,
   ]);
 
-  // user location marker
+  // Show the coordinate currently used for the petition.
   useEffect(() => {
-    if (!map || !userLocation) return;
+    if (!map || !queryCoord) return;
 
-    // Create blue marker for user location
     const blueCircleIcon = new L.DivIcon({
-      className: "user-location-marker",
-      html: '<div style="width: 12px; height: 12px; background-color: #228be6; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 8px rgba(0,0,0,0.5);"></div>',
-      iconSize: [16, 16],
-      iconAnchor: [8, 8],
+      className: "petition-location-marker",
+      html: '<div style="width: 18px; height: 18px; background-color: #228be6; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.55);"></div>',
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
     });
 
-    const userMarker = new L.Marker(userLocation, {
+    const petitionMarker = new L.Marker([queryCoord.lat, queryCoord.lng], {
       icon: blueCircleIcon,
+      title: "Antragsstandort",
     }).addTo(map);
 
-    // Cleanup
     return () => {
-      if (userMarker) {
-        userMarker.remove();
-      }
+      petitionMarker.remove();
     };
-  }, [map, userLocation]);
+  }, [map, queryCoord]);
 
   // browser gps
   const getUserLocation = () => {
@@ -168,7 +165,6 @@ export function Map() {
         const latLng = new L.LatLng(lat, lng);
 
         map.setView(latLng, map.getZoom());
-        setUserLocation(latLng);
 
         // same as clicking on map to trigger a query
         setQueryCoord({
