@@ -31,8 +31,9 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" && "$GITHUB_EVENT_ACTION" != "closed" ]]; then
             number="$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH")"
           else
-            number="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
-              --jq 'add | map(select(.base.ref == "main" and .head.repo != null and .head.repo.full_name == env.GITHUB_REPOSITORY)) | sort_by(.updated_at) | last | .number // empty')"
+            number="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" |
+              jq -s --arg repository "$GITHUB_REPOSITORY" \
+                'add | map(select(.base.ref == "main" and .head.repo != null and .head.repo.full_name == $repository)) | sort_by(.updated_at) | last | .number // empty')"
           fi
 
           echo "number=$number" >> "$GITHUB_OUTPUT"
