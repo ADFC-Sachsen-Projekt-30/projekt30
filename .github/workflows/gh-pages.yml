@@ -1,55 +1,123 @@
 name: Deploy apps/web to GH-Pages
 
 on:
-  # Runs on pushes targeting the default branch
   push:
-    branches: ['main']
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  pull-requests: read
 
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  select-preview:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./apps/web
+    outputs:
+      number: ${{ steps.select.outputs.number }}
+      branch: ${{ steps.select.outputs.branch }}
     steps:
-      - name: Checkout
+      - name: Select preview pull request
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" && "$GITHUB_EVENT_ACTION" != "closed" ]]; then
+            number="$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH")"
+          else
+            number="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+              --jq 'add | map(select(.base.ref == "main" and .head.repo != null and .head.repo.full_name == env.GITHUB_REPOSITORY)) | sort_by(.updated_at) | last | .number // empty')"
+          fi
+
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          if [[ -n "$number" ]]; then
+            branch="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq '.head.ref')"
+            echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: select-preview
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
         uses: actions/checkout@v5
+        with:
+          ref: main
+          path: main
+
+      - name: Checkout preview pull request
+        if: needs.select-preview.outputs.number != ''
+        uses: actions/checkout@v5
+        with:
+          ref: refs/pull/${{ needs.select-preview.outputs.number }}/head
+          path: preview
+
       - name: Set up Node
         uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: 'npm'
-          cache-dependency-path: './apps/web/package-lock.json'
-      - name: Install dependencies
+          cache: npm
+          cache-dependency-path: main/apps/web/package-lock.json
+
+      - name: Install main dependencies
         run: npm ci
-      - name: Build
+        working-directory: main/apps/web
+
+      - name: Build main
         run: npm run build
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
+        working-directory: main/apps/web
+        env:
+          VITE_BASE_PATH: /projekt30/
+
+      - name: Assemble main site
+        run: |
+          mkdir -p site
+          cp -a main/apps/web/dist/. site/
+
+      - name: Install preview dependencies
+        if: needs.select-preview.outputs.number != ''
+        run: npm ci
+        working-directory: preview/apps/web
+
+      - name: Build preview
+        if: needs.select-preview.outputs.number != ''
+        run: npm run build
+        working-directory: preview/apps/web
+        env:
+          VITE_BASE_PATH: /projekt30/test/
+          VITE_PREVIEW_BRANCH: ${{ needs.select-preview.outputs.branch }}
+
+      - name: Add preview to site
+        if: needs.select-preview.outputs.number != ''
+        run: |
+          mkdir -p site/test
+          cp -a preview/apps/web/dist/. site/test/
+
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload dist folder
-          path: './apps/web/dist'
+          path: site
+
+  deploy:
+    needs: build
+    if: needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
