@@ -13,7 +13,7 @@ export const MapBottomSheet: FC<{
   const sheetRef = useRef<SheetRef>(null);
   const [snapPoint, setSnapPoint] = useState(initialSnap);
   const snapTo = (i: number) => sheetRef.current?.snapTo(i);
-  const { selectedSchool } = useStore();
+  const { queryCoord, selectedSchool, petitionReason } = useStore();
 
   useEffect(() => {
     // do not allow th sheet to grow to full height
@@ -22,17 +22,16 @@ export const MapBottomSheet: FC<{
     }
   }, [snapPoint]);
 
-  // snap to 0.3 (index 3) when a school is selected so that the
-  // PetitionChecklist is visible
+  // Show more of the sheet once a position or school was selected.
   useEffect(() => {
-    if (selectedSchool) {
+    if (queryCoord && (petitionReason || selectedSchool)) {
       if (snapPoint < 3) {
         snapTo(3);
       }
-    } else {
+    } else if (!queryCoord) {
       snapTo(2);
     }
-  }, [selectedSchool]);
+  }, [queryCoord, selectedSchool, petitionReason]);
 
   return (
     <Sheet
