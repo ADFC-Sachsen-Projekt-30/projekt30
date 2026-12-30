@@ -1,10 +1,11 @@
-import { Burger, AppShell as MantineAppShell } from "@mantine/core";
+import { Badge, Burger, AppShell as MantineAppShell } from "@mantine/core";
 import "@mantine/core/styles.css";
 import { useDisclosure } from "@mantine/hooks";
 import { Map } from "./Map";
 
 export function AppShell() {
   const [opened, { toggle }] = useDisclosure();
+  const previewBranch = import.meta.env.VITE_PREVIEW_BRANCH;
 
   return (
     <MantineAppShell
@@ -37,6 +38,24 @@ export function AppShell() {
       <MantineAppShell.Navbar p="md" style={{ paddingTop: "4rem" }}>
         Navbar
       </MantineAppShell.Navbar>
+      {previewBranch && (
+        <Badge
+          color="orange"
+          size="lg"
+          style={{
+            position: "fixed",
+            top: "0.75rem",
+            right: "0.75rem",
+            zIndex: 2011,
+            maxWidth: "calc(100vw - 5rem)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          Preview: {previewBranch}
+        </Badge>
+      )}
       <MantineAppShell.Main>
         <Map />
       </MantineAppShell.Main>
