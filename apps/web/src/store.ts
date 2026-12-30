@@ -236,8 +236,11 @@ useStore.subscribe(
 useStore.subscribe(
   (state) => state.selectedSchool,
   () => {
-    const { setPetitionChecklist } = useStore.getState();
+    const { petitionChecklist, setPetitionChecklist } = useStore.getState();
 
-    setPetitionChecklist({ hasExitToStreet: false, isTempo50: false });
+    setPetitionChecklist({
+      ...petitionChecklist,
+      hasExitToStreet: false,
+    });
   },
 );
