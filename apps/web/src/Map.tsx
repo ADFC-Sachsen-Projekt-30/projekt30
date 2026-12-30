@@ -15,6 +15,7 @@ export function Map() {
     viewportSchools,
     queryViewportSchools,
     petitionReason,
+    petitionChecklist,
   } = useStore();
   const [map, setMap] = useState<L.Map | null>(null);
   const [userLocation, setUserLocation] = useState<L.LatLng | null>(null);
@@ -95,7 +96,7 @@ export function Map() {
       return;
     }
 
-    if (!petitionReason) {
+    if (!petitionReason || !petitionChecklist.isTempo50) {
       return;
     }
 
@@ -116,7 +117,13 @@ export function Map() {
     return () => {
       markersOfSchools.forEach((m) => m.remove());
     };
-  }, [map, viewportSchools, setSelectedSchool, petitionReason]);
+  }, [
+    map,
+    viewportSchools,
+    setSelectedSchool,
+    petitionReason,
+    petitionChecklist.isTempo50,
+  ]);
 
   // user location marker
   useEffect(() => {

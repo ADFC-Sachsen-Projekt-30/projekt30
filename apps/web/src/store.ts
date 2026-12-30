@@ -70,11 +70,23 @@ export const useStore = create<Store>()(
         selectedSchool: null,
         adminUnit: null,
         mainStreetsAtCoord: null,
+        petitionChecklist: { hasExitToStreet: false, isTempo50: false },
       }));
     },
     petitionChecklist: { hasExitToStreet: false, isTempo50: false },
     setPetitionChecklist: (petitionChecklist) => {
-      set((state) => ({ ...state, petitionChecklist }));
+      set((state) => ({
+        ...state,
+        petitionChecklist: petitionChecklist.isTempo50
+          ? petitionChecklist
+          : { ...petitionChecklist, hasExitToStreet: false },
+        petitionReason: petitionChecklist.isTempo50
+          ? state.petitionReason
+          : null,
+        selectedSchool: petitionChecklist.isTempo50
+          ? state.selectedSchool
+          : null,
+      }));
     },
     mainStreetsAtCoord: null,
     streetQueryStatus: "idle",

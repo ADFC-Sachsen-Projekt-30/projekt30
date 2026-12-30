@@ -40,6 +40,17 @@ export function PetitionChecklist() {
     <Stack gap="sm">
       <Title order={3}>Betroffene Straße wählen</Title>
 
+      <Checkbox
+        label="Ist an dieser Straße noch Tempo 50?"
+        checked={petitionChecklist.isTempo50}
+        onChange={(event) =>
+          setPetitionChecklist({
+            ...petitionChecklist,
+            isTempo50: event.currentTarget.checked,
+          })
+        }
+      />
+
       {streetQueryStatus === "loading" && (
         <Text fs="italic">Straßenname wird ermittelt ...</Text>
       )}
@@ -72,7 +83,7 @@ export function PetitionChecklist() {
         onChange={(event) => setSelectedStreet(event.currentTarget.value)}
       />
 
-      {selectedStreet && (
+      {petitionChecklist.isTempo50 && selectedStreet && (
         <Radio.Group
           label="Grund für Tempo 30"
           value={petitionReason ?? ""}
@@ -87,7 +98,7 @@ export function PetitionChecklist() {
         </Radio.Group>
       )}
 
-      {petitionReason && (
+      {petitionChecklist.isTempo50 && petitionReason && (
         <>
           {selectedSchool ? (
             <Group justify="space-between">
@@ -109,26 +120,18 @@ export function PetitionChecklist() {
 
           {selectedSchool && (
             <Stack gap="xs">
-              <Checkbox
-                label="Hat die Schule einen Haupt- oder Nebenausgang zur Straße?"
-                checked={petitionChecklist.hasExitToStreet}
-                onChange={(event) =>
-                  setPetitionChecklist({
-                    ...petitionChecklist,
-                    hasExitToStreet: event.currentTarget.checked,
-                  })
-                }
-              />
-              <Checkbox
-                label="Ist an dieser Straße noch Tempo 50?"
-                checked={petitionChecklist.isTempo50}
-                onChange={(event) =>
-                  setPetitionChecklist({
-                    ...petitionChecklist,
-                    isTempo50: event.currentTarget.checked,
-                  })
-                }
-              />
+              {petitionReason === "school" && (
+                <Checkbox
+                  label="Hat die Schule einen Haupt- oder Nebenausgang zur Straße?"
+                  checked={petitionChecklist.hasExitToStreet}
+                  onChange={(event) =>
+                    setPetitionChecklist({
+                      ...petitionChecklist,
+                      hasExitToStreet: event.currentTarget.checked,
+                    })
+                  }
+                />
+              )}
             </Stack>
           )}
         </>
