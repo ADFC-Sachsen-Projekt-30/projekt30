@@ -1,6 +1,10 @@
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
-import { runAdminUnitQuery, runMainStreetQuery } from "./queries";
+import {
+  runAdminUnitQuery,
+  runMainStreetQuery,
+  runFacilityQuery,
+} from "./queries";
 import { schoolsIndex, type SchoolPoint } from "./school-index";
 import type {
   LatLng,
@@ -15,6 +19,19 @@ interface PetitionChecklist {
   hasExitToStreet: boolean; // "hat schule ausgang zur strasse"
   isTempo50: boolean; // "ist strasse noch tempo 50"
 }
+
+export type PetitionReason =
+  | "pedestrian_crossing"
+  | "kindergarten"
+  | "daycare"
+  | "playground"
+  | "school_way"
+  | "general_school"
+  | "special_school"
+  | "nursing_home"
+  | "disability_facility"
+  | "hospital"
+  | "gap_closure";
 
 interface AdminUnit {
   id: string;
@@ -33,8 +50,8 @@ interface Store {
   streetQueryStatus: "idle" | "loading" | "success" | "error";
   selectedStreet: string;
   setSelectedStreet: (street: string) => void;
-  petitionReason: "school" | "school_way" | null;
-  setPetitionReason: (reason: "school" | "school_way" | null) => void;
+  petitionReasons: PetitionReason[];
+  setPetitionReasons: (reasons: PetitionReason[]) => void;
 
   // overpass api query result for schools near query coordinate
   queryResult: QueryResult | null;
@@ -47,6 +64,11 @@ interface Store {
   // selected school marker
   selectedSchool: SchoolPoint | null;
   setSelectedSchool: (school: SchoolPoint | null) => void;
+
+  // selected and nearby named facilities
+  nearbyFacilities: NamedObjectWithPosition[];
+  selectedFacility: NamedObjectWithPosition | null;
+  setSelectedFacility: (facility: NamedObjectWithPosition | null) => void;
 
   // current admin unit (based on selected school for now)
   adminUnit: AdminUnit | null;
@@ -66,8 +88,10 @@ export const useStore = create<Store>()(
         ...state,
         queryCoord,
         selectedStreet: "",
-        petitionReason: null,
+        petitionReasons: [],
         selectedSchool: null,
+        selectedFacility: null,
+        nearbyFacilities: [],
         adminUnit: null,
         mainStreetsAtCoord: null,
         petitionChecklist: { hasExitToStreet: false, isTempo50: false },
@@ -80,12 +104,18 @@ export const useStore = create<Store>()(
         petitionChecklist: petitionChecklist.isTempo50
           ? petitionChecklist
           : { ...petitionChecklist, hasExitToStreet: false },
-        petitionReason: petitionChecklist.isTempo50
-          ? state.petitionReason
-          : null,
+        petitionReasons: petitionChecklist.isTempo50
+          ? state.petitionReasons
+          : [],
         selectedSchool: petitionChecklist.isTempo50
           ? state.selectedSchool
           : null,
+        selectedFacility: petitionChecklist.isTempo50
+          ? state.selectedFacility
+          : null,
+        nearbyFacilities: petitionChecklist.isTempo50
+          ? state.nearbyFacilities
+          : [],
       }));
     },
     mainStreetsAtCoord: null,
@@ -94,18 +124,64 @@ export const useStore = create<Store>()(
     setSelectedStreet: (selectedStreet) => {
       set((state) => ({ ...state, selectedStreet }));
     },
-    petitionReason: null,
-    setPetitionReason: (petitionReason) => {
+    petitionReasons: [],
+    setPetitionReasons: (petitionReasons) => {
       set((state) => ({
         ...state,
-        petitionReason,
+        petitionReasons,
         selectedSchool: null,
+        selectedFacility: null,
+        nearbyFacilities: [],
       }));
+
+      const { queryCoord } = get();
+      if (!queryCoord || petitionReasons.length === 0) {
+        return;
+      }
+
+      void Promise.all(
+        petitionReasons
+          .filter(
+            (reason) =>
+              reason !== "general_school" &&
+              reason !== "special_school" &&
+              reason !== "school_way" &&
+              reason !== "gap_closure",
+          )
+          .map((reason) => runFacilityQuery(queryCoord, 250, reason)),
+      )
+        .then((results) => {
+          const facilities = results
+            .flat()
+            .filter(
+              (facility, index, all) =>
+                all.findIndex(
+                  (candidate) =>
+                    candidate.name === facility.name &&
+                    candidate.position.lat === facility.position.lat &&
+                    candidate.position.lng === facility.position.lng,
+                ) === index,
+            );
+          set((state) =>
+            state.queryCoord?.lat === queryCoord.lat &&
+            state.queryCoord?.lng === queryCoord.lng
+              ? { ...state, nearbyFacilities: facilities }
+              : state,
+          );
+        })
+        .catch((error) => {
+          console.error("Einrichtungssuche fehlgeschlagen", error);
+        });
     },
     queryResult: null,
     selectedSchool: null,
     setSelectedSchool: (selectedSchool) => {
       set((state) => ({ ...state, selectedSchool }));
+    },
+    nearbyFacilities: [],
+    selectedFacility: null,
+    setSelectedFacility: (selectedFacility) => {
+      set((state) => ({ ...state, selectedFacility }));
     },
     viewportSchools: [],
     queryViewportSchools: (bounds, boundsSize) => {

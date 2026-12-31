@@ -13,7 +13,8 @@ export const MapBottomSheet: FC<{
   const sheetRef = useRef<SheetRef>(null);
   const [snapPoint, setSnapPoint] = useState(initialSnap);
   const snapTo = (i: number) => sheetRef.current?.snapTo(i);
-  const { queryCoord, selectedSchool, petitionReason } = useStore();
+  const { queryCoord, selectedSchool, selectedFacility, petitionReasons } =
+    useStore();
 
   useEffect(() => {
     // do not allow th sheet to grow to full height
@@ -24,14 +25,17 @@ export const MapBottomSheet: FC<{
 
   // Show more of the sheet once a position or school was selected.
   useEffect(() => {
-    if (queryCoord && (petitionReason || selectedSchool)) {
+    if (
+      queryCoord &&
+      (petitionReasons.length > 0 || selectedSchool || selectedFacility)
+    ) {
       if (snapPoint < 3) {
         snapTo(3);
       }
     } else if (!queryCoord) {
       snapTo(2);
     }
-  }, [queryCoord, selectedSchool, petitionReason]);
+  }, [queryCoord, selectedSchool, selectedFacility, petitionReasons]);
 
   return (
     <Sheet
