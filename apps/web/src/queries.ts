@@ -39,16 +39,13 @@ out center;
 
 const facilityQueryByReason: Partial<Record<string, string>> = {
   pedestrian_crossing:
-    '(nwr["highway"="crossing"](around:{{distance}},{{coord}});)',
-  kindergarten:
-    '(nwr["amenity"="kindergarten"](around:{{distance}},{{coord}});)',
-  daycare: '(nwr["amenity"="childcare"](around:{{distance}},{{coord}});)',
-  playground: '(nwr["leisure"="playground"](around:{{distance}},{{coord}});)',
-  nursing_home:
-    '(nwr["amenity"="nursing_home"](around:{{distance}},{{coord}});)',
-  disability_facility:
-    '(nwr["social_facility"](around:{{distance}},{{coord}});)',
-  hospital: '(nwr["amenity"="hospital"](around:{{distance}},{{coord}});)',
+    'nwr["highway"="crossing"](around:{{distance}},{{coord}});',
+  kindergarten: 'nwr["amenity"="kindergarten"](around:{{distance}},{{coord}});',
+  daycare: 'nwr["amenity"="childcare"](around:{{distance}},{{coord}});',
+  playground: 'nwr["leisure"="playground"](around:{{distance}},{{coord}});',
+  nursing_home: 'nwr["amenity"="nursing_home"](around:{{distance}},{{coord}});',
+  disability_facility: 'nwr["social_facility"](around:{{distance}},{{coord}});',
+  hospital: 'nwr["amenity"="hospital"](around:{{distance}},{{coord}});',
 };
 
 const queryStringMainStreet = `
