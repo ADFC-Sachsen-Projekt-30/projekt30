@@ -41,7 +41,7 @@ export function createPetitionDraft(input: PetitionDraftInput): PetitionDraft {
   const reasons = input.reasons
     .map((reason) => reasonTexts[reason])
     .filter((reason): reason is string => Boolean(reason));
-  const mapLink = `https://www.openstreetmap.org/?mlat=${input.coordinate.lat}&mlon=${input.coordinate.lng}#map=18/${input.coordinate.lat}/${input.coordinate.lng}`;
+  const mapLink = `https://www.openstreetmap.org/?mlat=${input.coordinate.lat}&mlon=${input.coordinate.lng}`;
 
   return {
     subject: `Bitte um Prüfung von Tempo 30 in der ${street} bei ${coordinate}`,
