@@ -18,6 +18,8 @@ import { adminUnits } from "./data/adminUnits";
 interface PetitionChecklist {
   hasExitToStreet: boolean; // "hat schule ausgang zur strasse"
   isTempo50: boolean; // "ist strasse noch tempo 50"
+  schoolWayInPlan: boolean;
+  hasUnnamedPlayground: boolean;
 }
 
 export type PetitionReason =
@@ -31,7 +33,8 @@ export type PetitionReason =
   | "nursing_home"
   | "disability_facility"
   | "hospital"
-  | "gap_closure";
+  | "gap_closure"
+  | "section_extension";
 
 interface AdminUnit {
   id: string;
@@ -52,6 +55,10 @@ interface Store {
   setSelectedStreet: (street: string) => void;
   petitionReasons: PetitionReason[];
   setPetitionReasons: (reasons: PetitionReason[]) => void;
+  schoolName: string;
+  setSchoolName: (name: string) => void;
+  facilityName: string;
+  setFacilityName: (name: string) => void;
 
   // overpass api query result for schools near query coordinate
   queryResult: QueryResult | null;
@@ -91,19 +98,36 @@ export const useStore = create<Store>()(
         petitionReasons: [],
         selectedSchool: null,
         selectedFacility: null,
+        schoolName: "",
+        facilityName: "",
         nearbyFacilities: [],
         adminUnit: null,
         mainStreetsAtCoord: null,
-        petitionChecklist: { hasExitToStreet: false, isTempo50: false },
+        petitionChecklist: {
+          hasExitToStreet: false,
+          isTempo50: false,
+          schoolWayInPlan: false,
+          hasUnnamedPlayground: false,
+        },
       }));
     },
-    petitionChecklist: { hasExitToStreet: false, isTempo50: false },
+    petitionChecklist: {
+      hasExitToStreet: false,
+      isTempo50: false,
+      schoolWayInPlan: false,
+      hasUnnamedPlayground: false,
+    },
     setPetitionChecklist: (petitionChecklist) => {
       set((state) => ({
         ...state,
         petitionChecklist: petitionChecklist.isTempo50
           ? petitionChecklist
-          : { ...petitionChecklist, hasExitToStreet: false },
+          : {
+              ...petitionChecklist,
+              hasExitToStreet: false,
+              schoolWayInPlan: false,
+              hasUnnamedPlayground: false,
+            },
         petitionReasons: petitionChecklist.isTempo50
           ? state.petitionReasons
           : [],
@@ -113,6 +137,8 @@ export const useStore = create<Store>()(
         selectedFacility: petitionChecklist.isTempo50
           ? state.selectedFacility
           : null,
+        schoolName: petitionChecklist.isTempo50 ? state.schoolName : "",
+        facilityName: petitionChecklist.isTempo50 ? state.facilityName : "",
         nearbyFacilities: petitionChecklist.isTempo50
           ? state.nearbyFacilities
           : [],
@@ -131,6 +157,14 @@ export const useStore = create<Store>()(
         petitionReasons,
         selectedSchool: null,
         selectedFacility: null,
+        schoolName: "",
+        facilityName: "",
+        petitionChecklist: {
+          ...state.petitionChecklist,
+          hasExitToStreet: false,
+          schoolWayInPlan: false,
+          hasUnnamedPlayground: false,
+        },
         nearbyFacilities: [],
       }));
 
@@ -146,7 +180,8 @@ export const useStore = create<Store>()(
               reason !== "general_school" &&
               reason !== "special_school" &&
               reason !== "school_way" &&
-              reason !== "gap_closure",
+              reason !== "gap_closure" &&
+              reason !== "section_extension",
           )
           .map((reason) => runFacilityQuery(queryCoord, 250, reason)),
       )
@@ -176,12 +211,28 @@ export const useStore = create<Store>()(
     queryResult: null,
     selectedSchool: null,
     setSelectedSchool: (selectedSchool) => {
-      set((state) => ({ ...state, selectedSchool }));
+      set((state) => ({
+        ...state,
+        selectedSchool,
+        schoolName: selectedSchool ? "" : state.schoolName,
+      }));
+    },
+    schoolName: "",
+    setSchoolName: (schoolName) => {
+      set((state) => ({ ...state, schoolName }));
     },
     nearbyFacilities: [],
     selectedFacility: null,
     setSelectedFacility: (selectedFacility) => {
-      set((state) => ({ ...state, selectedFacility }));
+      set((state) => ({
+        ...state,
+        selectedFacility,
+        facilityName: selectedFacility ? "" : state.facilityName,
+      }));
+    },
+    facilityName: "",
+    setFacilityName: (facilityName) => {
+      set((state) => ({ ...state, facilityName }));
     },
     viewportSchools: [],
     queryViewportSchools: (bounds, boundsSize) => {

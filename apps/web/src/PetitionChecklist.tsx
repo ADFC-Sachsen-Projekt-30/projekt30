@@ -1,16 +1,20 @@
 import {
   ActionIcon,
+  Anchor,
+  Button,
   Checkbox,
   Group,
   Radio,
   Stack,
   Text,
+  Textarea,
   TextInput,
   Title,
 } from "@mantine/core";
 import { IconCheck, IconEdit, IconX } from "@tabler/icons-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStore, type PetitionReason } from "./store";
+import { createPetitionDraft, type PetitionDraft } from "./petitionDraft";
 
 const reasonLabels: Record<PetitionReason, string> = {
   pedestrian_crossing: "Fußgängerüberweg",
@@ -24,10 +28,32 @@ const reasonLabels: Record<PetitionReason, string> = {
   disability_facility: "Einrichtung für Menschen mit Behinderungen",
   hospital: "Krankenhaus",
   gap_closure: "Lückenschluss bis 500 m zwischen Tempo-30-Bereichen",
+  section_extension: "Erweiterung eines Tempo-30-Abschnitts",
 };
+
+const schoolReasons: PetitionReason[] = [
+  "school_way",
+  "general_school",
+  "special_school",
+];
+
+const namedFacilityReasons: PetitionReason[] = [
+  "kindergarten",
+  "daycare",
+  "playground",
+  "nursing_home",
+  "disability_facility",
+  "hospital",
+];
 
 export function PetitionChecklist() {
   const [editingReasons, setEditingReasons] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [generatedDraft, setGeneratedDraft] = useState<PetitionDraft | null>(
+    null,
+  );
+  const [copyError, setCopyError] = useState("");
+  const [copyMessage, setCopyMessage] = useState("");
   const {
     queryCoord,
     mainStreetsAtCoord,
@@ -36,15 +62,39 @@ export function PetitionChecklist() {
     setSelectedStreet,
     petitionReasons,
     setPetitionReasons,
+    schoolName,
+    setSchoolName,
     selectedSchool,
     petitionChecklist,
     setPetitionChecklist,
     adminUnit,
     setSelectedSchool,
     nearbyFacilities,
+    facilityName,
+    setFacilityName,
     selectedFacility,
     setSelectedFacility,
   } = useStore();
+
+  useEffect(() => {
+    setRecipientEmail(adminUnit?.email ?? "");
+  }, [adminUnit?.email]);
+
+  useEffect(() => {
+    setGeneratedDraft(null);
+    setCopyError("");
+    setCopyMessage("");
+  }, [
+    queryCoord,
+    selectedStreet,
+    petitionReasons,
+    schoolName,
+    selectedSchool,
+    facilityName,
+    selectedFacility,
+    petitionChecklist,
+    recipientEmail,
+  ]);
 
   if (!queryCoord) {
     return (
@@ -54,6 +104,65 @@ export function PetitionChecklist() {
       </Stack>
     );
   }
+
+  const schoolSelected = petitionReasons.some((reason) =>
+    schoolReasons.includes(reason),
+  );
+  const facilitySelected = petitionReasons.some((reason) =>
+    namedFacilityReasons.includes(reason),
+  );
+  const needsFacilityName = petitionReasons.some(
+    (reason) =>
+      namedFacilityReasons.includes(reason) &&
+      !(reason === "playground" && petitionChecklist.hasUnnamedPlayground),
+  );
+  const effectiveSchoolName = schoolName.trim() || selectedSchool?.name || "";
+  const effectiveFacilityName =
+    facilityName.trim() || selectedFacility?.name || "";
+  const requiresSchoolName = schoolSelected;
+  const requiresFacilityName =
+    needsFacilityName &&
+    petitionReasons.some((reason) => namedFacilityReasons.includes(reason));
+  const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail.trim());
+  const canGenerate =
+    petitionChecklist.isTempo50 &&
+    selectedStreet.trim().length > 0 &&
+    petitionReasons.length > 0 &&
+    (!requiresSchoolName || effectiveSchoolName.length > 0) &&
+    (!requiresFacilityName || effectiveFacilityName.length > 0) &&
+    emailIsValid;
+
+  const copyText = async (label: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyError("");
+      setCopyMessage(`${label} wurde kopiert.`);
+    } catch (error) {
+      console.error("Kopieren fehlgeschlagen", error);
+      setCopyMessage("");
+      setCopyError(
+        `${label} konnte nicht kopiert werden. Bitte kopiere den Text manuell.`,
+      );
+    }
+  };
+
+  const generateDraft = () => {
+    if (!queryCoord || !canGenerate) return;
+
+    setGeneratedDraft(
+      createPetitionDraft({
+        street: selectedStreet,
+        coordinate: queryCoord,
+        reasons: petitionReasons,
+        schoolName: effectiveSchoolName,
+        facilityName: effectiveFacilityName,
+        schoolWayInPlan: petitionChecklist.schoolWayInPlan,
+        hasUnnamedPlayground: petitionChecklist.hasUnnamedPlayground,
+      }),
+    );
+    setCopyError("");
+    setCopyMessage("");
+  };
 
   return (
     <Stack gap="sm">
@@ -166,77 +275,104 @@ export function PetitionChecklist() {
         </>
       )}
 
-      {petitionChecklist.isTempo50 &&
-        (petitionReasons.includes("general_school") ||
-          petitionReasons.includes("special_school")) && (
-          <>
-            {selectedSchool ? (
-              <Group justify="space-between">
-                <Title order={4}>Schule: {selectedSchool.name}</Title>
-                <ActionIcon
-                  variant="subtle"
-                  color="gray"
-                  onClick={() => setSelectedSchool(null)}
-                  aria-label="Schulauswahl zurücksetzen"
-                >
-                  <IconX size={20} />
-                </ActionIcon>
-              </Group>
-            ) : (
-              <Text fs="italic">
-                Wähle auf der Karte die passende Schule aus.
-              </Text>
-            )}
+      {petitionChecklist.isTempo50 && schoolSelected && (
+        <Stack gap="xs">
+          {selectedSchool ? (
+            <Group justify="space-between">
+              <Title order={4}>Kartenauswahl: {selectedSchool.name}</Title>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                onClick={() => setSelectedSchool(null)}
+                aria-label="Schulauswahl zurücksetzen"
+              >
+                <IconX size={20} />
+              </ActionIcon>
+            </Group>
+          ) : (
+            <Text fs="italic">
+              Optional: Wähle auf der Karte eine passende Schule aus.
+            </Text>
+          )}
+          <TextInput
+            label="Name der Schule"
+            placeholder="Schulname eingeben oder Kartenauswahl übernehmen"
+            value={schoolName || selectedSchool?.name || ""}
+            onChange={(event) => setSchoolName(event.currentTarget.value)}
+          />
+          {petitionReasons.includes("school_way") && (
+            <Checkbox
+              label="Ist die Straße im Schulwegeplan der Schule aufgeführt?"
+              checked={petitionChecklist.schoolWayInPlan}
+              onChange={(event) =>
+                setPetitionChecklist({
+                  ...petitionChecklist,
+                  schoolWayInPlan: event.currentTarget.checked,
+                })
+              }
+            />
+          )}
+          {selectedSchool && petitionReasons.includes("general_school") && (
+            <Checkbox
+              label="Hat die Schule einen Haupt- oder Nebenausgang zur Straße?"
+              checked={petitionChecklist.hasExitToStreet}
+              onChange={(event) =>
+                setPetitionChecklist({
+                  ...petitionChecklist,
+                  hasExitToStreet: event.currentTarget.checked,
+                })
+              }
+            />
+          )}
+        </Stack>
+      )}
 
-            {selectedSchool && petitionReasons.includes("general_school") && (
-              <Checkbox
-                label="Hat die Schule einen Haupt- oder Nebenausgang zur Straße?"
-                checked={petitionChecklist.hasExitToStreet}
-                onChange={(event) =>
-                  setPetitionChecklist({
-                    ...petitionChecklist,
-                    hasExitToStreet: event.currentTarget.checked,
-                  })
-                }
-              />
-            )}
-          </>
+      {petitionChecklist.isTempo50 &&
+        petitionReasons.includes("playground") && (
+          <Checkbox
+            label="Hier befindet sich ein Spielplatz, der keinen Namen trägt."
+            checked={petitionChecklist.hasUnnamedPlayground}
+            onChange={(event) =>
+              setPetitionChecklist({
+                ...petitionChecklist,
+                hasUnnamedPlayground: event.currentTarget.checked,
+              })
+            }
+          />
         )}
 
-      {petitionChecklist.isTempo50 &&
-        petitionReasons.some((reason) =>
-          [
-            "pedestrian_crossing",
-            "kindergarten",
-            "daycare",
-            "playground",
-            "nursing_home",
-            "disability_facility",
-            "hospital",
-          ].includes(reason),
-        ) && (
-          <>
-            {selectedFacility ? (
-              <Group justify="space-between">
-                <Title order={4}>Einrichtung: {selectedFacility.name}</Title>
-                <ActionIcon
-                  variant="subtle"
-                  color="gray"
-                  onClick={() => setSelectedFacility(null)}
-                  aria-label="Einrichtungsauswahl zurücksetzen"
-                >
-                  <IconX size={20} />
-                </ActionIcon>
-              </Group>
-            ) : (
-              <Text fs="italic">
-                {nearbyFacilities.length > 0
-                  ? "Wähle auf der Karte die passende Einrichtung aus."
-                  : "Keine passende Einrichtung in der Nähe gefunden."}
-              </Text>
-            )}
-          </>
-        )}
+      {petitionChecklist.isTempo50 && facilitySelected && needsFacilityName && (
+        <Stack gap="xs">
+          {selectedFacility ? (
+            <Group justify="space-between">
+              <Title order={4}>Kartenauswahl: {selectedFacility.name}</Title>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                onClick={() => setSelectedFacility(null)}
+                aria-label="Einrichtungsauswahl zurücksetzen"
+              >
+                <IconX size={20} />
+              </ActionIcon>
+            </Group>
+          ) : (
+            <Text fs="italic">
+              Optional: Wähle auf der Karte eine passende Einrichtung aus.
+            </Text>
+          )}
+          <TextInput
+            label="Name der Einrichtung"
+            placeholder="Namen eingeben oder Kartenauswahl übernehmen"
+            value={facilityName || selectedFacility?.name || ""}
+            onChange={(event) => setFacilityName(event.currentTarget.value)}
+          />
+          {nearbyFacilities.length === 0 && (
+            <Text size="sm" c="dimmed">
+              Keine passende Einrichtung in der Nähe gefunden.
+            </Text>
+          )}
+        </Stack>
+      )}
 
       {adminUnit ? (
         <Text>
@@ -246,6 +382,86 @@ export function PetitionChecklist() {
         streetQueryStatus === "success" && (
           <Text>Keine zuständige Gemeinde oder Stadt gefunden.</Text>
         )
+      )}
+
+      <TextInput
+        label="Ziel-E-Mail-Adresse"
+        type="email"
+        placeholder="E-Mail-Adresse der Gemeinde oder Behörde"
+        value={recipientEmail}
+        onChange={(event) => setRecipientEmail(event.currentTarget.value)}
+      />
+
+      {petitionChecklist.isTempo50 && (
+        <Button onClick={generateDraft} disabled={!canGenerate}>
+          Anschreiben erstellen
+        </Button>
+      )}
+
+      {generatedDraft && (
+        <Stack gap="xs">
+          <Title order={4}>Anschreiben</Title>
+          <Group align="flex-end" wrap="nowrap">
+            <TextInput
+              label="Betreff"
+              value={generatedDraft.subject}
+              readOnly
+              style={{ flex: 1 }}
+            />
+            <Button
+              variant="light"
+              onClick={() => copyText("Der Betreff", generatedDraft.subject)}
+            >
+              Betreff kopieren
+            </Button>
+          </Group>
+          <Group align="flex-end" wrap="nowrap">
+            <TextInput
+              label="Ziel-E-Mail-Adresse"
+              value={recipientEmail}
+              readOnly
+              style={{ flex: 1 }}
+            />
+            <Button
+              variant="light"
+              onClick={() => copyText("Die Zieladresse", recipientEmail)}
+            >
+              Adresse kopieren
+            </Button>
+          </Group>
+          <Textarea
+            label="Text"
+            value={generatedDraft.body}
+            readOnly
+            autosize
+            minRows={8}
+          />
+          <Group justify="space-between">
+            <Button
+              variant="light"
+              onClick={() =>
+                copyText("Der Nachrichtentext", generatedDraft.body)
+              }
+            >
+              Text kopieren
+            </Button>
+            <Button
+              component="a"
+              href={`mailto:${encodeURIComponent(recipientEmail.trim())}?subject=${encodeURIComponent(generatedDraft.subject)}&body=${encodeURIComponent(generatedDraft.body)}`}
+            >
+              E-Mail-Programm öffnen
+            </Button>
+          </Group>
+          {copyMessage && <Text c="green">{copyMessage}</Text>}
+          {copyError && <Text c="red">{copyError}</Text>}
+          <Anchor
+            href={`https://www.openstreetmap.org/?mlat=${queryCoord.lat}&mlon=${queryCoord.lng}#map=18/${queryCoord.lat}/${queryCoord.lng}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Standort auf OpenStreetMap ansehen
+          </Anchor>
+        </Stack>
       )}
     </Stack>
   );
