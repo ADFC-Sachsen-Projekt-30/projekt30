@@ -528,7 +528,7 @@ export function PetitionChecklist({
               {copyMessage && <Text c="green">{copyMessage}</Text>}
               {copyError && <Text c="red">{copyError}</Text>}
               <Anchor
-                href={`https://www.openstreetmap.org/?mlat=${queryCoord.lat}&mlon=${queryCoord.lng}`}
+                href={`https://www.openstreetmap.org/?mlat=${queryCoord.lat}&mlon=${queryCoord.lng}#map=18/${queryCoord.lat}/${queryCoord.lng}`}
                 target="_blank"
                 rel="noreferrer"
               >
