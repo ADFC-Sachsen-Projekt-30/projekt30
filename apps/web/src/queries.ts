@@ -37,6 +37,20 @@ nwr[amenity=kindergarten](around:{{distance}},{{coord}});
 out center;
 `;
 
+const facilityQueryByReason: Partial<Record<string, string>> = {
+  pedestrian_crossing:
+    '(nwr["highway"="crossing"](around:{{distance}},{{coord}});)',
+  kindergarten:
+    '(nwr["amenity"="kindergarten"](around:{{distance}},{{coord}});)',
+  daycare: '(nwr["amenity"="childcare"](around:{{distance}},{{coord}});)',
+  playground: '(nwr["leisure"="playground"](around:{{distance}},{{coord}});)',
+  nursing_home:
+    '(nwr["amenity"="nursing_home"](around:{{distance}},{{coord}});)',
+  disability_facility:
+    '(nwr["social_facility"](around:{{distance}},{{coord}});)',
+  hospital: '(nwr["amenity"="hospital"](around:{{distance}},{{coord}});)',
+};
+
 const queryStringMainStreet = `
 // Findet Hauptstraßen um die Koordinaten {{coord}} mit Abstand {{distance}}
 // und gibt das gefundenen Objekt inklusive Zentrum zurück
@@ -197,14 +211,13 @@ const OVERPASS_SERVERS = [
   "https://overpass.private.coffee/api/interpreter",
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
-  "https://overpass-api.de/api/interpreter"
+  "https://overpass-api.de/api/interpreter",
 ];
 
 // Track which server index is currently preferred
 let currentServerIndex = 0;
 
 function overpassServer(index?: number) {
- 
   if (index !== undefined) {
     return OVERPASS_SERVERS[index % OVERPASS_SERVERS.length];
   }
@@ -269,34 +282,38 @@ async function runCoordQuery(
     try {
       const serverUrl = overpassServer();
 
-      console.debug(`Running query on server: ${serverUrl} with query: ${query}`);
+      console.debug(
+        `Running query on server: ${serverUrl} with query: ${query}`,
+      );
       const response = await fetch(serverUrl, {
         method: "POST",
         body: "data=" + encodeURIComponent(query),
       });
 
       const result = await response.json();
-      
+
       // If JSON parsing succeeded, we're done
       return parseResponseToNamedObjectWithPosition(
-        new Response(JSON.stringify(result))
+        new Response(JSON.stringify(result)),
       );
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
       // JSON parsing failed, try the next server
-      console.debug("Error parsing JSON from server, trying next server: ", lastError);
+      console.debug(
+        "Error parsing JSON from server, trying next server: ",
+        lastError,
+      );
       nextServerIndex();
     }
   }
 
   // All servers failed
   if (lastError) {
-    console.error("All overpass servers failed, last error was ", lastError)
+    console.error("All overpass servers failed, last error was ", lastError);
   }
-  
+
   throw new Error("All Overpass servers failed to return valid JSON");
 }
-
 
 export async function runKindergartenQuery(point: LatLng, distance: number) {
   /*
@@ -306,6 +323,25 @@ export async function runKindergartenQuery(point: LatLng, distance: number) {
   */
 
   return runCoordQuery(queryStringKindergarten, point, distance);
+}
+
+export async function runFacilityQuery(
+  point: LatLng,
+  distance: number,
+  reason: string,
+) {
+  const facilityQuery = facilityQueryByReason[reason];
+  if (!facilityQuery) {
+    return [];
+  }
+
+  const query = `
+[out:json][timeout:10000];
+${facilityQuery}
+out center;
+`;
+
+  return runCoordQuery(query, point, distance);
 }
 
 export async function runMainStreetQuery(point: LatLng) {

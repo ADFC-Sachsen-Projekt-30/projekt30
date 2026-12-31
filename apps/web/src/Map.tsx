@@ -12,9 +12,11 @@ export function Map() {
   const {
     setQueryCoord,
     setSelectedSchool,
+    setSelectedFacility,
     viewportSchools,
+    nearbyFacilities,
     queryViewportSchools,
-    petitionReason,
+    petitionReasons,
     petitionChecklist,
     queryCoord,
   } = useStore();
@@ -96,7 +98,11 @@ export function Map() {
       return;
     }
 
-    if (!petitionReason || !petitionChecklist.isTempo50) {
+    if (
+      (!petitionReasons.includes("general_school") &&
+        !petitionReasons.includes("special_school")) ||
+      !petitionChecklist.isTempo50
+    ) {
       return;
     }
 
@@ -121,9 +127,36 @@ export function Map() {
     map,
     viewportSchools,
     setSelectedSchool,
-    petitionReason,
+    petitionReasons,
     petitionChecklist.isTempo50,
   ]);
+
+  // markers for named facilities found by Overpass
+  useEffect(() => {
+    if (!map || !petitionChecklist.isTempo50) {
+      return;
+    }
+
+    const markersOfFacilities = nearbyFacilities.map((facility) => {
+      const marker = new L.Marker(
+        [facility.position.lat, facility.position.lng],
+        {
+          icon: createMapMarkerIcon(),
+          title: facility.name,
+        },
+      ).addTo(map);
+
+      marker.on("click", () => {
+        setSelectedFacility(facility);
+      });
+
+      return marker;
+    });
+
+    return () => {
+      markersOfFacilities.forEach((marker) => marker.remove());
+    };
+  }, [map, nearbyFacilities, setSelectedFacility, petitionChecklist.isTempo50]);
 
   // Show the coordinate currently used for the petition.
   useEffect(() => {
