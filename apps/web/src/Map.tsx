@@ -104,7 +104,6 @@ export function Map() {
 
     if (
       (!petitionReasons.includes("general_school") &&
-        !petitionReasons.includes("special_school") &&
         !petitionReasons.includes("school_way")) ||
       !petitionChecklist.isTempo50
     ) {

@@ -29,7 +29,6 @@ export type PetitionReason =
   | "playground"
   | "school_way"
   | "general_school"
-  | "special_school"
   | "nursing_home"
   | "disability_facility"
   | "hospital"
@@ -178,7 +177,6 @@ export const useStore = create<Store>()(
           .filter(
             (reason) =>
               reason !== "general_school" &&
-              reason !== "special_school" &&
               reason !== "school_way" &&
               reason !== "gap_closure" &&
               reason !== "section_extension",
