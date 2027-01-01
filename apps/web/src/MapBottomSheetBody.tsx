@@ -1,9 +1,13 @@
 import { PetitionChecklist } from "./PetitionChecklist";
 
-export function MapBottomSheetBody() {
+export function MapBottomSheetBody({
+  onDraftGenerated,
+}: {
+  onDraftGenerated: () => void;
+}) {
   return (
     <div style={{ padding: "0 1rem" }}>
-      <PetitionChecklist />
+      <PetitionChecklist onDraftGenerated={onDraftGenerated} />
     </div>
   );
 }

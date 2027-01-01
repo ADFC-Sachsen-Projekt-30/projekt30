@@ -80,7 +80,7 @@ export const MapBottomSheet: FC<{
         }
         <Sheet.Header />
         <Sheet.Content>
-          <MapBottomSheetBody />
+          <MapBottomSheetBody onDraftGenerated={() => snapTo(5)} />
         </Sheet.Content>
       </Sheet.Container>
     </Sheet>
