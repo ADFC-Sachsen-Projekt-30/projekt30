@@ -204,11 +204,19 @@ async function parseResponseToNamedObjectWithPosition(response: Response) {
 }
 
 // Overpass API servers
+const configuredOverpassServer = import.meta.env.VITE_OVERPASS_SERVER?.trim();
 const OVERPASS_SERVERS = [
   "https://overpass.private.coffee/api/interpreter",
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
   "https://overpass-api.de/api/interpreter",
+  ...(configuredOverpassServer &&
+  ![
+    "https://overpass.private.coffee/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+  ].includes(configuredOverpassServer)
+    ? [configuredOverpassServer]
+    : []),
 ];
 
 // Track which server index is currently preferred

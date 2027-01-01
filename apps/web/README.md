@@ -17,6 +17,11 @@ A basic [Preact](https://preactjs.com/) + [Typescript](https://www.typescriptlan
 ## Dev-Server
 
 - `npm run dev` and open http://localhost:5173/projekt30/ in your browser
+- To use a local Overpass API as a fallback, set `VITE_OVERPASS_SERVER` to its
+  interpreter URL before starting the dev server, for example:
+  `VITE_OVERPASS_SERVER=http://localhost:8000/api/interpreter npm run dev`.
+  The configured server is tried after the public Overpass servers. Leave the
+  variable unset to use only the public servers.
 - `npm run ngrok` shortcut to run ngrok tunneling the dev-server url and show
   a qrcode to open its url with your phone
   For this to work, first install [ngrok](https://ngrok.com) and setup a free
