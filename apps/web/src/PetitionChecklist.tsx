@@ -142,6 +142,14 @@ export function PetitionChecklist({
     (!requiresFacilityName || effectiveFacilityName.length > 0) &&
     emailIsValid;
 
+  const resetDraftStatus = () => {
+    setGeneratedDraft(null);
+    setEmailReady(false);
+    setCopyMessage("");
+    setCopyError("");
+    setActiveTab("details");
+  };
+
   const copyText = async (label: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -313,6 +321,7 @@ export function PetitionChecklist({
                         label={label}
                         checked={petitionReasons.includes(reason)}
                         onChange={(event) => {
+                          resetDraftStatus();
                           const checked = event.currentTarget.checked;
                           setPetitionReasons(
                             checked
@@ -492,11 +501,7 @@ export function PetitionChecklist({
             <Stack gap="xs">
               <Group justify="space-between">
                 <Title order={3}>Anschreiben</Title>
-                <Button
-                  variant="subtle"
-                  size="xs"
-                  onClick={() => setActiveTab("details")}
-                >
+                <Button variant="subtle" size="xs" onClick={resetDraftStatus}>
                   Angaben bearbeiten
                 </Button>
               </Group>
