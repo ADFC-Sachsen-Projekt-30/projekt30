@@ -55,8 +55,7 @@ export function PetitionChecklist({
   const [editingReasons, setEditingReasons] = useState(false);
   const [activeTab, setActiveTab] = useState<string | null>("details");
   const [recipientEmail, setRecipientEmail] = useState("");
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [emailReady, setEmailReady] = useState(false);
+  const [isOpeningEmail, setIsOpeningEmail] = useState(false);
   const [generatedDraft, setGeneratedDraft] = useState<PetitionDraft | null>(
     null,
   );
@@ -92,7 +91,6 @@ export function PetitionChecklist({
     setGeneratedDraft(null);
     setCopyError("");
     setCopyMessage("");
-    setEmailReady(false);
     setActiveTab("details");
   }, [
     queryCoord,
@@ -144,7 +142,6 @@ export function PetitionChecklist({
 
   const resetDraftStatus = () => {
     setGeneratedDraft(null);
-    setEmailReady(false);
     setCopyMessage("");
     setCopyError("");
     setActiveTab("details");
@@ -155,31 +152,26 @@ export function PetitionChecklist({
       await navigator.clipboard.writeText(text);
       setCopyError("");
       if (label === "Der Nachrichtentext") {
-        setEmailReady(true);
         setCopyMessage(
-          "Der Nachrichtentext wurde kopiert. Öffne die E-Mail und füge ihn in das Nachrichtenfeld ein.",
+          "Der Nachrichtentext wurde in die Zwischenablage kopiert.",
         );
       } else {
         setCopyMessage(`${label} wurde kopiert.`);
       }
-      return true;
     } catch (error) {
       console.error("Kopieren fehlgeschlagen", error);
       setCopyMessage("");
       setCopyError(
         `${label} konnte nicht kopiert werden. Bitte kopiere den Text manuell.`,
       );
-      return false;
     }
   };
 
-  const generateDraft = async () => {
+  const generateDraft = () => {
     if (!queryCoord || !canGenerate) return;
 
-    setIsGenerating(true);
     setCopyError("");
     setCopyMessage("");
-    setEmailReady(false);
 
     const draft = createPetitionDraft({
       street: selectedStreet,
@@ -191,33 +183,36 @@ export function PetitionChecklist({
       hasUnnamedPlayground: petitionChecklist.hasUnnamedPlayground,
     });
 
-    let copied = false;
+    setGeneratedDraft(draft);
+    setActiveTab("email");
+    onDraftGenerated();
+  };
+
+  const openEmail = async (draft: PetitionDraft) => {
+    setIsOpeningEmail(true);
+    setCopyError("");
+    setCopyMessage("");
+
     try {
       await navigator.clipboard.writeText(draft.body);
-      copied = true;
-      setEmailReady(true);
       setCopyMessage(
-        "Der Nachrichtentext wurde in die Zwischenablage kopiert. Öffne die E-Mail und füge ihn dort in das Nachrichtenfeld ein.",
+        "Der Nachrichtentext wurde in die Zwischenablage kopiert.",
+      );
+      window.alert(
+        "Der Nachrichtentext wurde in die Zwischenablage kopiert. Füge ihn nach dem Öffnen des E-Mail-Programms in das Nachrichtenfeld ein.",
       );
     } catch (error) {
       console.error("Kopieren des Anschreibens fehlgeschlagen", error);
       setCopyError(
         "Der Nachrichtentext konnte nicht in die Zwischenablage kopiert werden. Nutze „Text kopieren“ oder kopiere ihn manuell.",
       );
-    } finally {
-      setIsGenerating(false);
-    }
-
-    setGeneratedDraft(draft);
-    setActiveTab("email");
-    onDraftGenerated();
-
-    if (copied) {
       window.alert(
-        "Der Nachrichtentext wurde in die Zwischenablage kopiert. Füge ihn nach dem Öffnen des E-Mail-Programms in das Nachrichtenfeld ein.",
+        "Der Nachrichtentext konnte nicht kopiert werden. Du kannst ihn im Anschreiben manuell kopieren und in die E-Mail einfügen.",
       );
-      window.location.href = `mailto:${encodeURIComponent(recipientEmail.trim())}?subject=${encodeURIComponent(draft.subject)}`;
     }
+
+    window.location.href = `mailto:${encodeURIComponent(recipientEmail.trim())}?subject=${encodeURIComponent(draft.subject)}`;
+    setIsOpeningEmail(false);
   };
 
   return (
@@ -478,11 +473,7 @@ export function PetitionChecklist({
             />
 
             {petitionChecklist.isTempo50 && (
-              <Button
-                onClick={generateDraft}
-                disabled={!canGenerate || isGenerating}
-                loading={isGenerating}
-              >
+              <Button onClick={generateDraft} disabled={!canGenerate}>
                 Anschreiben erstellen
               </Button>
             )}
@@ -567,9 +558,9 @@ export function PetitionChecklist({
                   Text kopieren
                 </Button>
                 <Button
-                  component="a"
-                  href={`mailto:${encodeURIComponent(recipientEmail.trim())}?subject=${encodeURIComponent(generatedDraft.subject)}`}
-                  disabled={!emailReady}
+                  onClick={() => openEmail(generatedDraft)}
+                  disabled={isOpeningEmail}
+                  loading={isOpeningEmail}
                 >
                   E-Mail öffnen
                 </Button>
