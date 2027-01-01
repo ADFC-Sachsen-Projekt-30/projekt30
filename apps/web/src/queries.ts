@@ -348,7 +348,12 @@ export async function runMainStreetQuery(point: LatLng) {
    TODO Experimentally detect the best value for distance
   */
 
-  return runCoordQuery(queryStringMainStreet, point, 5.0);
+  const streets = await runCoordQuery(queryStringMainStreet, point, 5.0);
+
+  return streets.filter(
+    (street, index, all) =>
+      all.findIndex((candidate) => candidate.name === street.name) === index,
+  );
 }
 
 export async function runAdminUnitQuery(point: LatLng) {
