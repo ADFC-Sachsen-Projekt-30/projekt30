@@ -183,8 +183,10 @@ export function PetitionChecklist({
       hasUnnamedPlayground: petitionChecklist.hasUnnamedPlayground,
     });
 
+    let copied = false;
     try {
       await navigator.clipboard.writeText(draft.body);
+      copied = true;
       setEmailReady(true);
       setCopyMessage(
         "Der Nachrichtentext wurde in die Zwischenablage kopiert. Öffne die E-Mail und füge ihn dort in das Nachrichtenfeld ein.",
@@ -201,6 +203,13 @@ export function PetitionChecklist({
     setGeneratedDraft(draft);
     setActiveTab("email");
     onDraftGenerated();
+
+    if (copied) {
+      window.alert(
+        "Der Nachrichtentext wurde in die Zwischenablage kopiert. Füge ihn nach dem Öffnen des E-Mail-Programms in das Nachrichtenfeld ein.",
+      );
+      window.location.href = `mailto:${encodeURIComponent(recipientEmail.trim())}?subject=${encodeURIComponent(draft.subject)}`;
+    }
   };
 
   return (
