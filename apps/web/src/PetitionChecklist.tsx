@@ -23,8 +23,7 @@ const reasonLabels: Record<PetitionReason, string> = {
   daycare: "Kindertagesstätte",
   playground: "Spielplatz",
   school_way: "hochfrequentierter Schulweg",
-  general_school: "allgemeinbildende Schule",
-  special_school: "Förderschule",
+  general_school: "Schule",
   nursing_home: "Alten- oder Pflegeheim",
   disability_facility: "Einrichtung für Menschen mit Behinderungen",
   hospital: "Krankenhaus",
@@ -32,11 +31,7 @@ const reasonLabels: Record<PetitionReason, string> = {
   section_extension: "Erweiterung eines Tempo-30-Abschnitts",
 };
 
-const schoolReasons: PetitionReason[] = [
-  "school_way",
-  "general_school",
-  "special_school",
-];
+const schoolReasons: PetitionReason[] = ["school_way", "general_school"];
 
 const namedFacilityReasons: PetitionReason[] = [
   "kindergarten",
