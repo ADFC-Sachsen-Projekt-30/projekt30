@@ -55,6 +55,8 @@ export function PetitionChecklist({
   const [editingReasons, setEditingReasons] = useState(false);
   const [activeTab, setActiveTab] = useState<string | null>("details");
   const [recipientEmail, setRecipientEmail] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [emailReady, setEmailReady] = useState(false);
   const [generatedDraft, setGeneratedDraft] = useState<PetitionDraft | null>(
     null,
   );
@@ -90,6 +92,7 @@ export function PetitionChecklist({
     setGeneratedDraft(null);
     setCopyError("");
     setCopyMessage("");
+    setEmailReady(false);
     setActiveTab("details");
   }, [
     queryCoord,
@@ -143,32 +146,59 @@ export function PetitionChecklist({
     try {
       await navigator.clipboard.writeText(text);
       setCopyError("");
-      setCopyMessage(`${label} wurde kopiert.`);
+      if (label === "Der Nachrichtentext") {
+        setEmailReady(true);
+        setCopyMessage(
+          "Der Nachrichtentext wurde kopiert. Öffne die E-Mail und füge ihn in das Nachrichtenfeld ein.",
+        );
+      } else {
+        setCopyMessage(`${label} wurde kopiert.`);
+      }
+      return true;
     } catch (error) {
       console.error("Kopieren fehlgeschlagen", error);
       setCopyMessage("");
       setCopyError(
         `${label} konnte nicht kopiert werden. Bitte kopiere den Text manuell.`,
       );
+      return false;
     }
   };
 
-  const generateDraft = () => {
+  const generateDraft = async () => {
     if (!queryCoord || !canGenerate) return;
 
-    setGeneratedDraft(
-      createPetitionDraft({
-        street: selectedStreet,
-        coordinate: queryCoord,
-        reasons: petitionReasons,
-        schoolName: effectiveSchoolName,
-        facilityName: effectiveFacilityName,
-        schoolWayInPlan: petitionChecklist.schoolWayInPlan,
-        hasUnnamedPlayground: petitionChecklist.hasUnnamedPlayground,
-      }),
-    );
+    setIsGenerating(true);
     setCopyError("");
     setCopyMessage("");
+    setEmailReady(false);
+
+    const draft = createPetitionDraft({
+      street: selectedStreet,
+      coordinate: queryCoord,
+      reasons: petitionReasons,
+      schoolName: effectiveSchoolName,
+      facilityName: effectiveFacilityName,
+      schoolWayInPlan: petitionChecklist.schoolWayInPlan,
+      hasUnnamedPlayground: petitionChecklist.hasUnnamedPlayground,
+    });
+
+    try {
+      await navigator.clipboard.writeText(draft.body);
+      setEmailReady(true);
+      setCopyMessage(
+        "Der Nachrichtentext wurde in die Zwischenablage kopiert. Öffne die E-Mail und füge ihn dort in das Nachrichtenfeld ein.",
+      );
+    } catch (error) {
+      console.error("Kopieren des Anschreibens fehlgeschlagen", error);
+      setCopyError(
+        "Der Nachrichtentext konnte nicht in die Zwischenablage kopiert werden. Nutze „Text kopieren“ oder kopiere ihn manuell.",
+      );
+    } finally {
+      setIsGenerating(false);
+    }
+
+    setGeneratedDraft(draft);
     setActiveTab("email");
     onDraftGenerated();
   };
@@ -430,7 +460,11 @@ export function PetitionChecklist({
             />
 
             {petitionChecklist.isTempo50 && (
-              <Button onClick={generateDraft} disabled={!canGenerate}>
+              <Button
+                onClick={generateDraft}
+                disabled={!canGenerate || isGenerating}
+                loading={isGenerating}
+              >
                 Anschreiben erstellen
               </Button>
             )}
@@ -520,7 +554,8 @@ export function PetitionChecklist({
                 </Button>
                 <Button
                   component="a"
-                  href={`mailto:${encodeURIComponent(recipientEmail.trim())}?subject=${encodeURIComponent(generatedDraft.subject)}&body=${encodeURIComponent(generatedDraft.body)}`}
+                  href={`mailto:${encodeURIComponent(recipientEmail.trim())}?subject=${encodeURIComponent(generatedDraft.subject)}`}
+                  disabled={!emailReady}
                 >
                   E-Mail öffnen
                 </Button>
