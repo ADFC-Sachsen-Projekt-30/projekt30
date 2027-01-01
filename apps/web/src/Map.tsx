@@ -1,5 +1,5 @@
 import { ActionIcon } from "@mantine/core";
-import { IconCircleFilled } from "@tabler/icons-react";
+import { IconCircleFilled, IconCurrentLocation } from "@tabler/icons-react";
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
@@ -22,6 +22,8 @@ export function Map() {
   } = useStore();
   const [map, setMap] = useState<L.Map | null>(null);
   const [isLocating, setIsLocating] = useState(false);
+  const [isUsingLocation, setIsUsingLocation] = useState(false);
+  const currentLocationMarker = useRef<L.Marker | null>(null);
 
   // Setup leaflet 2.0 (class based api) manually.
   // Tried using react-leaflet but that does not work with the current preact
@@ -87,6 +89,8 @@ export function Map() {
     setMap(map);
 
     return () => {
+      currentLocationMarker.current?.remove();
+      currentLocationMarker.current = null;
       setMap(null);
       map.remove();
     };
@@ -180,15 +184,18 @@ export function Map() {
     };
   }, [map, queryCoord]);
 
-  // browser gps
-  const getUserLocation = () => {
+  const locateUser = (
+    onLocated: (latLng: L.LatLng) => void,
+    setLoading: (loading: boolean) => void,
+  ) => {
     if (!map) return;
+    const leafletMap = map;
 
-    setIsLocating(true);
+    setLoading(true);
 
     if (!navigator.geolocation) {
       console.error("Geolocation not supported");
-      setIsLocating(false);
+      setLoading(false);
       return;
     }
 
@@ -198,19 +205,13 @@ export function Map() {
         const lng = position.coords.longitude;
         const latLng = new L.LatLng(lat, lng);
 
-        map.setView(latLng, map.getZoom());
-
-        // same as clicking on map to trigger a query
-        setQueryCoord({
-          lat: lat,
-          lng: lng,
-        });
-
-        setIsLocating(false);
+        leafletMap.setView(latLng, leafletMap.getZoom());
+        onLocated(latLng);
+        setLoading(false);
       },
       (error) => {
         console.error("Error getting location:", error.message);
-        setIsLocating(false);
+        setLoading(false);
       },
       {
         enableHighAccuracy: true,
@@ -218,6 +219,38 @@ export function Map() {
         maximumAge: 0,
       },
     );
+  };
+
+  const showUserLocation = () => {
+    if (!map) return;
+    const leafletMap = map;
+
+    locateUser((latLng) => {
+      if (currentLocationMarker.current) {
+        currentLocationMarker.current.setLatLng(latLng);
+      } else {
+        const currentLocationIcon = new L.DivIcon({
+          className: "current-location-marker",
+          html: '<div style="width: 18px; height: 18px; background-color: #20c997; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.55);"></div>',
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+        });
+
+        currentLocationMarker.current = new L.Marker(latLng, {
+          icon: currentLocationIcon,
+          title: "Mein aktueller Standort",
+        }).addTo(leafletMap);
+      }
+    }, setIsLocating);
+  };
+
+  const useUserLocationForWorkflow = () => {
+    locateUser((latLng) => {
+      setQueryCoord({
+        lat: latLng.lat,
+        lng: latLng.lng,
+      });
+    }, setIsUsingLocation);
   };
 
   // min height of the bottom collapse
@@ -244,20 +277,42 @@ export function Map() {
       >
         <MapBottomSheet
           MapControlButton={
-            <ActionIcon
-              size="xl"
-              variant="white"
-              color="blue"
-              onClick={getUserLocation}
+            <div
               style={{
-                boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.5rem",
               }}
-              title="Meinen Standort finden"
-              aria-label="Meinen Standort finden"
-              loading={isLocating}
             >
-              <IconCircleFilled />
-            </ActionIcon>
+              <ActionIcon
+                size="xl"
+                variant="white"
+                color="green"
+                onClick={showUserLocation}
+                style={{
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
+                }}
+                title="Aktuellen Standort in der Karte anzeigen"
+                aria-label="Aktuellen Standort in der Karte anzeigen"
+                loading={isLocating}
+              >
+                <IconCurrentLocation />
+              </ActionIcon>
+              <ActionIcon
+                size="xl"
+                variant="white"
+                color="blue"
+                onClick={useUserLocationForWorkflow}
+                style={{
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
+                }}
+                title="Aktuellen Standort für den Antrag nutzen"
+                aria-label="Aktuellen Standort für den Antrag nutzen"
+                loading={isUsingLocation}
+              >
+                <IconCircleFilled />
+              </ActionIcon>
+            </div>
           }
         />
       </div>
